@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>asnsearch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0a0d10;
+    --panel: #10151a;
+    --line: #1e262d;
+    --text: #dbe4ea;
+    --muted: #6b7a86;
+    --amber: #f2b84b;
+    --amber-dim: #7a611f;
+    --ok: #5fd68a;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ margin:0; padding:0; }
+  body{
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    background-image:
+      linear-gradient(var(--line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--line) 1px, transparent 1px);
+    background-size: 42px 42px;
+    background-position: -1px -1px;
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation: none !important; transition: none !important; }
+  }
+  .wrap{ max-width: 780px; margin: 0 auto; padding: 64px 20px 80px; }
+  .topbar{ display:flex; align-items:baseline; justify-content:space-between; margin-bottom: 40px; font-family: 'IBM Plex Mono', monospace; }
+  .brand{ font-size: 15px; letter-spacing: 0.02em; color: var(--text); }
+  .brand::before{ content: "❯ "; color: var(--amber); }
+  .stat{ font-size: 12px; color: var(--muted); }
+  .stat b{ color: var(--ok); font-weight: 500; }
+  .stat .dot{ display:inline-block; width:6px; height:6px; border-radius:50%; background: var(--ok); margin-right:6px; box-shadow: 0 0 6px var(--ok); animation: pulse 2s ease-in-out infinite; }
+  @keyframes pulse{ 0%,100%{ opacity: 1; } 50%{ opacity: 0.35; } }
+  h1{ font-family: 'IBM Plex Mono', monospace; font-weight: 600; font-size: 26px; line-height: 1.4; margin: 0 0 8px; color: var(--text); }
+  .sub{ color: var(--muted); font-size: 14px; margin: 0 0 32px; }
+  .searchbar{ display:flex; align-items:center; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 4px 4px 4px 16px; transition: border-color 0.15s ease; }
+  .searchbar:focus-within{ border-color: var(--amber-dim); }
+  .searchbar .prompt{ font-family: 'IBM Plex Mono', monospace; color: var(--amber); font-size: 15px; user-select: none; }
+  .searchbar input[type="text"]{ flex: 1; background: transparent; border: none; outline: none; color: var(--text); font-family: 'IBM Plex Mono', monospace; font-size: 15px; padding: 12px 0; }
+  .searchbar input[type="text"]::placeholder{ color: var(--muted); }
+  select{ background: var(--bg); border: 1px solid var(--line); color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 12px; padding: 8px 10px; border-radius: 3px; outline: none; cursor: pointer; }
+  select:focus{ border-color: var(--amber-dim); color: var(--text); }
+  .meta-row{ display:flex; justify-content: space-between; align-items: center; margin: 20px 0 14px; font-family: 'IBM Plex Mono', monospace; font-size: 11.5px; color: var(--muted); min-height: 16px; }
+  .meta-row .accent{ color: var(--amber); }
+  .results{ display: flex; flex-direction: column; }
+  .result{ display: grid; grid-template-columns: 34px 1fr; gap: 14px; padding: 18px 0; border-top: 1px solid var(--line); text-decoration: none; color: inherit; }
+  .result:hover .r-title{ color: var(--amber); }
+  .result .idx{ font-family: 'IBM Plex Mono', monospace; font-size: 12px; color: var(--muted); padding-top: 2px; }
+  .r-title{ font-family: 'IBM Plex Mono', monospace; font-size: 14.5px; color: var(--text); margin: 0 0 4px; transition: color 0.1s ease; word-break: break-word; }
+  .r-url{ font-size: 11.5px; color: var(--ok); font-family: 'IBM Plex Mono', monospace; margin-bottom: 6px; word-break: break-all; }
+  .r-snippet{ font-size: 13.5px; color: var(--muted); line-height: 1.55; margin: 0 0 8px; }
+  .r-snippet mark{ background: transparent; color: var(--amber); font-weight: 500; }
+  .r-tag{ display:inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 3px; padding: 2px 6px; }
+  .empty, .loading{ font-family: 'IBM Plex Mono', monospace; font-size: 13px; color: var(--muted); padding: 40px 0; text-align: center; border-top: 1px solid var(--line); }
+  .empty .cursor{ display:inline-block; width: 7px; height: 14px; background: var(--amber); margin-left: 4px; vertical-align: -2px; animation: blink 1s step-end infinite; }
+  @keyframes blink{ 50%{ opacity: 0; } }
+  footer{ margin-top: 48px; font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: var(--muted); text-align: center; opacity: 0.6; }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="topbar">
+      <div class="brand">asnsearch</div>
+      <div class="stat"><span class="dot"></span>indexed <b id="pageCount">—</b> pages</div>
+    </div>
+    <h1>Search across your sites, indexed.</h1>
+    <p class="sub">A private index of asndeals.com and connected properties. Type to search full page content.</p>
+    <div class="searchbar">
+      <span class="prompt">❯</span>
+      <input type="text" id="q" placeholder="search titles, descriptions, page text…" autocomplete="off" autofocus />
+      <select id="site"><option value="">all sites</option></select>
+    </div>
+    <div class="meta-row" id="metaRow">&nbsp;</div>
+    <div class="results" id="results"></div>
+    <footer>asnsearch · internal index · <span id="footStat">—</span></footer>
+  </div>
+<script>
+  const qEl = document.getElementById('q');
+  const siteEl = document.getElementById('site');
+  const resultsEl = document.getElementById('results');
+  const metaEl = document.getElementById('metaRow');
+  const pageCountEl = document.getElementById('pageCount');
+  const footStatEl = document.getElementById('footStat');
+  const KNOWN_SITES = ['asndeals', 'billboards'];
+  KNOWN_SITES.forEach(s => {
+    const opt = document.createElement('option');
+    opt.value = s; opt.textContent = s;
+    siteEl.appendChild(opt);
+  });
+  function escapeHtml(str){
+    return (str || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  function highlight(text, query){
+    if(!text) return '';
+    const safe = escapeHtml(text);
+    const terms = query.trim().split(/\s+/).filter(Boolean).map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if(terms.length === 0) return safe;
+    const re = new RegExp('(' + terms.join('|') + ')', 'gi');
+    return safe.replace(re, '<mark>$1</mark>');
+  }
+  function snippetFor(content, query){
+    if(!content) return '';
+    const lower = content.toLowerCase();
+    const firstTerm = query.trim().split(/\s+/)[0]?.toLowerCase() || '';
+    let idx = firstTerm ? lower.indexOf(firstTerm) : -1;
+    if(idx === -1) idx = 0;
+    const start = Math.max(0, idx - 80);
+    const end = Math.min(content.length, idx + 160);
+    let snip = content.slice(start, end).trim();
+    if(start > 0) snip = '… ' + snip;
+    if(end < content.length) snip = snip + ' …';
+    return snip;
+  }
+  let debounceTimer;
+  qEl.addEventListener('input', () => { clearTimeout(debounceTimer); debounceTimer = setTimeout(runSearch, 220); });
+  siteEl.addEventListener('change', runSearch);
+  async function runSearch(){
+    const q = qEl.value.trim();
+    if(!q){ resultsEl.innerHTML = ''; metaEl.innerHTML = '&nbsp;'; return; }
+    metaEl.textContent = 'searching…';
+    resultsEl.innerHTML = '';
+    try{
+      const params = new URLSearchParams({ q });
+      if(siteEl.value) params.set('site', siteEl.value);
+      const res = await fetch('/api/search?' + params.toString());
+      const data = await res.json();
+      if(!data.count){
+        metaEl.innerHTML = '<span class="accent">0</span> results for "' + escapeHtml(q) + '"';
+        resultsEl.innerHTML = '<div class="empty">no matches found<span class="cursor"></span></div>';
+        return;
+      }
+      metaEl.innerHTML = '<span class="accent">' + data.count + '</span> results for "' + escapeHtml(q) + '"';
+      resultsEl.innerHTML = data.results.map((r, i) => {
+        const title = r.title || r.url;
+        const snippet = r.snippet || snippetFor(r.content || r.description || '', q);
+        return `
+          <a class="result" href="${r.url}" target="_blank" rel="noopener">
+            <span class="idx">${String(i + 1).padStart(2, '0')}</span>
+            <div>
+              <div class="r-title">${highlight(title, q)}</div>
+              <div class="r-url">${escapeHtml(r.url)}</div>
+              <p class="r-snippet">${highlight(snippet, q)}</p>
+              ${r.site ? `<span class="r-tag">${escapeHtml(r.site)}</span>` : ''}
+            </div>
+          </a>`;
+      }).join('');
+    }catch(err){
+      metaEl.textContent = 'search failed';
+      resultsEl.innerHTML = '<div class="empty">error reaching index — try again shortly</div>';
+    }
+  }
+  async function loadStats(){
+    try{
+      const res = await fetch('/api/stats');
+      const data = await res.json();
+      pageCountEl.textContent = data.indexedPages ?? '0';
+      footStatEl.textContent = data.indexedPages + ' pages indexed';
+    }catch(err){
+      pageCountEl.textContent = '0';
+      footStatEl.textContent = 'stats unavailable';
+    }
+  }
+  loadStats();
+</script>
+</body>
+</html>
