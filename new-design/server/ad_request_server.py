@@ -26,7 +26,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if self.path != '/api/advertising-request':
             return self.respond(404, 'Not found.')
-        if self.headers.get('Origin') != 'https://asnsearch.com':
+        if self.headers.get('Origin') not in ('https://asnsearch.com', 'https://www.asnsearch.com'):
             return self.respond(403, 'Invalid request origin.')
         if self.headers.get_content_type() != 'application/json':
             return self.respond(415, 'Invalid request format.')
