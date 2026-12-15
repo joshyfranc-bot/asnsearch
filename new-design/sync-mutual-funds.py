@@ -15,9 +15,6 @@ def sync():
     if os.path.isfile(DEST):
         with open(DEST, encoding="utf-8") as file:
             previous = json.load(file)
-        if previous.get("latest_date") == latest and previous.get("funds"):
-            print("NAV cache already current:", latest)
-            return
         cached = {str(x["scheme_code"]): x for x in previous.get("funds", []) if x.get("scheme_code")}
     page = 1
     received = 0
