@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Local-only ASNsearch advertising enquiry endpoint."""
-import json, os, re, time, urllib.request, urllib.error
+import json, os, re, time, subprocess, tempfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Lock
 
@@ -52,12 +52,15 @@ class Handler(BaseHTTPRequestHandler):
             requests.append(now)
         text = '\n'.join(f'{k}: {v or "Not provided"}' for k, v in data.items())
         payload = json.dumps({'from': SENDER, 'to': [RECIPIENT], 'reply_to': data['email'], 'subject': 'ASNsearch advertising enquiry', 'text': text}).encode()
-        req = urllib.request.Request('https://api.resend.com/emails', data=payload, headers={'Authorization': 'Bearer ' + KEY, 'Content-Type': 'application/json'}, method='POST')
         try:
-            with urllib.request.urlopen(req, timeout=10) as response:
-                if response.status != 200:
+            with tempfile.TemporaryFile() as datafile:
+                datafile.write(payload)
+                datafile.seek(0)
+                config = 'header = '+json.dumps('Authorization: Bearer '+KEY)+'\nheader = "Content-Type: application/json"\n'
+                result = subprocess.run(['curl', '--silent', '--show-error', '--max-time', '10', '--output', '/dev/null', '--write-out', '%{http_code}', '--config', '-', '--data-binary', '@/proc/self/fd/'+str(datafile.fileno()), 'https://api.resend.com/emails'], input=config, text=True, capture_output=True, timeout=12, pass_fds=(datafile.fileno(),))
+                if result.returncode != 0 or result.stdout != '200':
                     raise ValueError()
-        except (urllib.error.URLError, TimeoutError, ValueError):
+        except (OSError, subprocess.TimeoutExpired, ValueError):
             return self.respond(502, 'Could not send your enquiry. Please try again or email connect@asnads.com.')
         self.respond(200, 'Your enquiry was sent. We will contact you shortly.')
 
